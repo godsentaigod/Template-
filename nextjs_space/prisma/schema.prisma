@@ -1,0 +1,139 @@
+generator client {
+    provider = "prisma-client-js"
+    binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
+    output = "/home/ubuntu/sovereign_project_template/nextjs_space/node_modules/.prisma/client"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  passwordHash  String
+  role          String    @default("admin")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  agents        Agent[]
+  tasks         AgentTask[]
+  logs          ActivityLog[]
+  files         ProjectFile[]
+  configs       ProjectConfig[]
+}
+
+model Agent {
+  id            String    @id @default(cuid())
+  name          String
+  description   String?
+  type          String    @default("general") // general, coder, reviewer, deployer, browser, researcher
+  model         String    @default("gpt-5.4-mini")
+  systemPrompt  String?   @db.Text
+  temperature   Float     @default(0.7)
+  maxTokens     Int       @default(3000)
+  isActive      Boolean   @default(true)
+  skills        String[]  // skill names this agent can use
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  userId        String
+  user          User      @relation(fields: [userId], references: [id])
+  tasks         AgentTask[]
+  logs          ActivityLog[]
+
+  @@index([userId])
+  @@index([type])
+}
+
+model AgentTask {
+  id            String    @id @default(cuid())
+  title         String
+  description   String?   @db.Text
+  type          String    @default("general") // general, code, deploy, browse, email, git
+  status        String    @default("pending") // pending, running, completed, failed, cancelled
+  priority      Int       @default(0)
+  input         String?   @db.Text
+  output        String?   @db.Text
+  errorMessage  String?   @db.Text
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  agentId       String?
+  agent         Agent?    @relation(fields: [agentId], references: [id])
+  userId        String
+  user          User      @relation(fields: [userId], references: [id])
+  logs          ActivityLog[]
+
+  @@index([status])
+  @@index([userId])
+  @@index([agentId])
+  @@index([createdAt])
+}
+
+model ActivityLog {
+  id            String    @id @default(cuid())
+  level         String    @default("info") // info, warn, error, debug
+  category      String    @default("system") // system, agent, task, git, deploy, email, browser, file
+  message       String    @db.Text
+  metadata      String?   @db.Text // JSON string for extra data
+  createdAt     DateTime  @default(now())
+  userId        String?
+  user          User?     @relation(fields: [userId], references: [id])
+  agentId       String?
+  agent         Agent?    @relation(fields: [agentId], references: [id])
+  taskId        String?
+  task          AgentTask? @relation(fields: [taskId], references: [id])
+
+  @@index([level])
+  @@index([category])
+  @@index([createdAt])
+  @@index([userId])
+}
+
+model ProjectFile {
+  id                String    @id @default(cuid())
+  fileName          String
+  fileType          String    // e.g. image/png, text/plain, application/pdf
+  fileSize          Int
+  cloudStoragePath  String
+  isPublic          Boolean   @default(false)
+  category          String    @default("general") // general, asset, config, export, skill
+  description       String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  userId            String
+  user              User      @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([category])
+}
+
+model ProjectConfig {
+  id            String    @id @default(cuid())
+  key           String
+  value         String    @db.Text
+  category      String    @default("general") // general, github, vercel, supabase, railway, email, domain
+  description   String?
+  isSecret      Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  userId        String
+  user          User      @relation(fields: [userId], references: [id])
+
+  @@unique([key, userId])
+  @@index([userId])
+  @@index([category])
+}
+
+model Skill {
+  id            String    @id @default(cuid())
+  name          String    @unique
+  description   String?
+  instructions  String?   @db.Text
+  category      String    @default("general") // general, coding, deployment, research, communication
+  isBuiltIn     Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
